@@ -57,6 +57,24 @@ export function ContentProvider({ children }) {
     };
   }, [loadContent]);
 
+  useEffect(() => {
+    const faviconUrl = content.brand?.faviconUrl;
+    let favicon = document.querySelector("link[data-site-favicon]");
+
+    if (!favicon) {
+      favicon = document.createElement("link");
+      favicon.setAttribute("data-site-favicon", "true");
+      favicon.setAttribute("rel", "icon");
+      document.head.appendChild(favicon);
+    }
+
+    if (faviconUrl) {
+      favicon.setAttribute("href", faviconUrl);
+    } else {
+      favicon.removeAttribute("href");
+    }
+  }, [content.brand?.faviconUrl]);
+
   const updateContent = useCallback(async (newData) => {
     const { error } = await supabase
       .from("site_content")

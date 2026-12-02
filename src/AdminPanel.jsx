@@ -15,7 +15,13 @@ function deepUpdate(prev, path, value) {
   return newObj;
 }
 
-function ImageUploader({ label, value, onChange, bucket = "site-assets" }) {
+function ImageUploader({
+  label,
+  value,
+  onChange,
+  bucket = "site-assets",
+  showBackgroundRemoval = true,
+}) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
   const [removingBg, setRemovingBg] = useState(false);
@@ -146,7 +152,7 @@ function ImageUploader({ label, value, onChange, bucket = "site-assets" }) {
         </div>
       </div>
 
-      {value && !uploading && (
+      {showBackgroundRemoval && value && !uploading && (
         <button
           type="button"
           onClick={handleRemoveBackground}
@@ -567,6 +573,16 @@ function AdminPanel({ onExit }) {
             value={c.brand?.logoUrl}
             onChange={(v) => update("brand.logoUrl", v)}
           />
+          <ImageUploader
+            label="Browser Tab Icon (favicon)"
+            value={c.brand?.faviconUrl}
+            onChange={(v) => update("brand.faviconUrl", v)}
+            showBackgroundRemoval={false}
+          />
+          <p className="text-xs text-gray-500">
+            Use a square PNG, JPG, or ICO image. It appears in the browser tab
+            after saving.
+          </p>
           {c.brand?.logoUrl && (
             <p className="text-xs text-gray-500">
               When a logo is uploaded, it replaces the text brand name in the

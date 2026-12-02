@@ -10,6 +10,7 @@ export const DEFAULT_CONTENT = {
     name: "FORGEWELL",
     nameSecond: "METAL CO.",
     logoUrl: null,
+    faviconUrl: null,
   },
   colors: {
     primary: "#dc2626",
