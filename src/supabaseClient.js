@@ -7,7 +7,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export const DEFAULT_CONTENT = {
   brand: {
-    name: "FORGEWELL",
+    name: "AOK",
     nameSecond: "METAL CO.",
     logoUrl: null,
     faviconUrl: null,
@@ -25,7 +25,7 @@ export const DEFAULT_CONTENT = {
     titleLine1: "Steel, Aluminum & Copper",
     titleLine2: "Delivered to Your Door",
     description:
-      "For over three decades, Forgewell Metal Co. has supplied fabricators, builders, and manufacturers with premium-grade metal — cut to spec, delivered on time, every time.",
+      "For over three decades, AOK Metal Co. has supplied fabricators, builders, and manufacturers with premium-grade metal — cut to spec, delivered on time, every time.",
     button1Text: "Request a Quote",
     button2Text: "About Us",
     stats: [
@@ -39,11 +39,11 @@ export const DEFAULT_CONTENT = {
       "https://images.pexels.com/photos/37598393/pexels-photo-37598393.png?auto=compress&cs=tinysrgb&w=1200",
     badge: "Est. 1992",
     badgeLabel: "Family Owned",
-    eyebrow: "About Forgewell",
+    eyebrow: "About AOK",
     title: "Built on Strength,",
     titleAccent: "Forged by Trust",
     paragraph1:
-      "Forgewell Metal Co. started as a single warehouse on the east side of town with a truck and a simple promise: quality metal, fair prices, no excuses. Three decades later we operate a 40,000 sq ft facility, serve hundreds of active clients, and still honor that same promise every single day.",
+      "AOK Metal Co. started as a single warehouse on the east side of town with a truck and a simple promise: quality metal, fair prices, no excuses. Three decades later we operate a 40,000 sq ft facility, serve hundreds of active clients, and still honor that same promise every single day.",
     paragraph2:
       "Our team knows metal. Whether you need a single sheet of aluminum or a truckload of structural steel, we source it, cut it, and get it to your shop floor — fast.",
     tags: ["ISO 9001 Certified", "Same-Day Pickup"],
@@ -197,6 +197,6 @@ export const DEFAULT_CONTENT = {
   },
   footer: {
     description: "Premium industrial metal suppliers. Family owned since 1992.",
-    copyright: "Forgewell Metal Co. All rights reserved.",
+    copyright: "AOK Metal Co. All rights reserved.",
   },
 };
