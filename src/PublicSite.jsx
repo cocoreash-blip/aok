@@ -813,6 +813,22 @@ function ReviewForm({ primary }) {
         is_approved: false,
       });
       if (error) throw error;
+      // Notify the owner by email (best-effort; the review is already saved)
+      fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-contact-email`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+        },
+        body: JSON.stringify({
+          type: "review",
+          name: form.name,
+          email: form.email,
+          location: form.location,
+          rating: form.rating,
+          text: form.text,
+        }),
+      }).catch(() => {});
       setStatus("submitted");
       setForm({ name: "", email: "", location: "", rating: 5, text: "" });
       setTimeout(() => setStatus("idle"), 5000);
@@ -1061,7 +1077,8 @@ function Contact({ content }) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || "Request failed");
       }
-      setStatus("sent");
+      const payload = await res.json().catch(() => ({}));
+      setStatus(payload.emailed === false ? "sent_no_email" : "sent");
       setForm({ name: "", email: "", company: "", message: "" });
       setTimeout(() => setStatus("idle"), 4000);
     } catch (err) {
@@ -1167,6 +1184,20 @@ function Contact({ content }) {
                 </h3>
                 <p className="mt-2 font-body" style={{ color: "var(--text-secondary)" }}>
                   Thanks for reaching out. We'll get back to you within one business day.
+                </p>
+              </div>
+            ) : status === "sent_no_email" ? (
+              <div className="h-full flex flex-col items-center justify-center text-center py-16">
+                <div className="w-16 h-16 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: primary }}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" className="w-8 h-8">
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                </div>
+                <h3 className="font-heading font-600 text-2xl uppercase" style={{ color: "var(--text-primary)" }}>
+                  Message Received
+                </h3>
+                <p className="mt-2 font-body" style={{ color: "var(--text-secondary)" }}>
+                  Your request has been saved and will be reviewed shortly.
                 </p>
               </div>
             ) : status === "error" ? (

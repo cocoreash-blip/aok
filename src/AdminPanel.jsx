@@ -2,10 +2,6 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useContent } from "./ContentContext.jsx";
 import { supabase } from "./supabaseClient.js";
 
-function shallowMerge(oldObj, updates) {
-  return { ...oldObj, ...updates };
-}
-
 function deepUpdate(prev, path, value) {
   const keys = path.split(".");
   const newObj = Array.isArray(prev) ? [...prev] : { ...prev };
@@ -21,6 +17,7 @@ function deepUpdate(prev, path, value) {
 
 function ImageUploader({ label, value, onChange, bucket = "site-assets" }) {
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState(null);
   const [removingBg, setRemovingBg] = useState(false);
   const [bgError, setBgError] = useState(null);
   const lastFileRef = useRef(null);
@@ -29,7 +26,7 @@ function ImageUploader({ label, value, onChange, bucket = "site-assets" }) {
   const handleFile = async (file) => {
     if (!file) return;
     setUploading(true);
-    setBgError(null);
+    setUploadError(null);
     lastFileRef.current = file;
     const ext = file.name.split(".").pop();
     const fileName = `${label.replace(/\s+/g, "_").toLowerCase()}_${Date.now()}.${ext}`;
@@ -39,6 +36,11 @@ function ImageUploader({ label, value, onChange, bucket = "site-assets" }) {
 
     if (error) {
       console.error("Upload error:", error);
+      setUploadError(
+        error.message === "row-level security policy violation" || error.statusCode === "403"
+          ? "Upload failed — make sure you're signed in as the admin account, then try again."
+          : "Upload failed. Please try again."
+      );
       setUploading(false);
       return;
     }
@@ -161,6 +163,10 @@ function ImageUploader({ label, value, onChange, bucket = "site-assets" }) {
         </p>
       )}
 
+      {uploadError && (
+        <p className="mt-2 text-xs text-red-400">{uploadError}</p>
+      )}
+
       {bgError && (
         <p className="mt-2 text-xs text-red-400">{bgError}</p>
       )}
@@ -256,27 +262,222 @@ function Section({ title, children, defaultOpen = false }) {
   );
 }
 
+function QuoteRequests() {
+  const [requests, setRequests] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("quote_requests")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (!error) setRequests(data || []);
+  }, []);
+
+  useEffect(() => {
+    load();
+    const channel = supabase
+      .channel("quote_requests_changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "quote_requests" },
+        () => load()
+      )
+      .subscribe();
+    return () => supabase.removeChannel(channel);
+  }, [load]);
+
+  const handleDelete = async (id) => {
+    setDeletingId(id);
+    const { error } = await supabase
+      .from("quote_requests")
+      .delete()
+      .eq("id", id);
+    setDeletingId(null);
+    if (!error) setRequests((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  if (requests === null) {
+    return <p className="text-sm text-gray-500 font-body">Loading requests...</p>;
+  }
+
+  if (requests.length === 0) {
+    return (
+      <p className="text-sm text-gray-500 font-body">
+        No quote requests yet. Messages from the contact form will appear here.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {requests.map((r) => (
+        <div
+          key={r.id}
+          className="p-4 bg-black/20 border border-white/10 rounded space-y-2"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-white text-sm font-600 font-body">
+                {r.name}
+                {r.company ? (
+                  <span className="text-gray-400 font-400"> — {r.company}</span>
+                ) : null}
+              </p>
+              <a
+                href={`mailto:${r.email}`}
+                className="text-blue-400 hover:text-blue-300 text-sm font-body"
+              >
+                {r.email}
+              </a>
+              <p className="text-gray-500 text-xs mt-1">
+                {new Date(r.created_at).toLocaleString()}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleDelete(r.id)}
+              disabled={deletingId === r.id}
+              className="px-3 py-1.5 bg-red-600/20 text-red-400 text-xs rounded hover:bg-red-600/30 transition-colors disabled:opacity-50 flex-shrink-0"
+            >
+              {deletingId === r.id ? "Deleting..." : "Delete"}
+            </button>
+          </div>
+          <p className="text-gray-300 text-sm font-body whitespace-pre-wrap">
+            {r.message}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ReviewApprovals() {
+  const [reviews, setReviews] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("customer_reviews")
+      .select("id, name, location, rating, text, is_approved, created_at")
+      .order("created_at", { ascending: false });
+    if (!error) setReviews(data || []);
+  }, []);
+
+  useEffect(() => {
+    load();
+    const channel = supabase
+      .channel("admin_reviews_changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "customer_reviews" },
+        () => load()
+      )
+      .subscribe();
+    return () => supabase.removeChannel(channel);
+  }, [load]);
+
+  const handleToggle = async (review) => {
+    setBusyId(review.id);
+    const { error } = await supabase
+      .from("customer_reviews")
+      .update({ is_approved: !review.is_approved })
+      .eq("id", review.id);
+    setBusyId(null);
+    if (!error) {
+      setReviews((prev) =>
+        prev.map((r) =>
+          r.id === review.id ? { ...r, is_approved: !review.is_approved } : r
+        )
+      );
+    }
+  };
+
+  const handleDelete = async (id) => {
+    setBusyId(id);
+    const { error } = await supabase
+      .from("customer_reviews")
+      .delete()
+      .eq("id", id);
+    setBusyId(null);
+    if (!error) setReviews((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  if (reviews === null) {
+    return <p className="text-sm text-gray-500 font-body">Loading reviews...</p>;
+  }
+
+  if (reviews.length === 0) {
+    return (
+      <p className="text-sm text-gray-500 font-body">
+        No customer reviews submitted yet.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {reviews.map((r) => (
+        <div
+          key={r.id}
+          className="p-4 bg-black/20 border border-white/10 rounded space-y-2"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-white text-sm font-600 font-body">
+                {r.name}
+                {r.location ? (
+                  <span className="text-gray-400 font-400"> — {r.location}</span>
+                ) : null}
+                <span className="text-yellow-400 ml-2">{"★".repeat(r.rating)}</span>
+              </p>
+              <p className="text-gray-500 text-xs mt-1">
+                {new Date(r.created_at).toLocaleString()}
+              </p>
+            </div>
+            <div className="flex gap-2 flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => handleToggle(r)}
+                disabled={busyId === r.id}
+                className={`px-3 py-1.5 text-xs rounded transition-colors disabled:opacity-50 ${
+                  r.is_approved
+                    ? "bg-green-500/20 text-green-400 hover:bg-green-500/30"
+                    : "bg-white/10 text-gray-300 hover:bg-white/20"
+                }`}
+              >
+                {busyId === r.id
+                  ? "..."
+                  : r.is_approved
+                  ? "Approved ✓"
+                  : "Approve"}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(r.id)}
+                disabled={busyId === r.id}
+                className="px-3 py-1.5 bg-red-600/20 text-red-400 text-xs rounded hover:bg-red-600/30 transition-colors disabled:opacity-50"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+          <p className="text-gray-300 text-sm font-body">{r.text}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function AdminPanel({ onExit }) {
   const { content, setContent, updateContent } = useContent();
   const [saveStatus, setSaveStatus] = useState("idle");
   const saveTimer = useRef(null);
 
-  const update = useCallback(
-    (path, value) => {
-      setContent((prev) => deepUpdate(prev, path, value));
-      setSaveStatus("saving");
-      clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(async () => {
-        const newData = deepUpdate(content, path, value);
-        const ok = await updateContent(newData);
-        setSaveStatus(ok ? "saved" : "error");
-        setTimeout(() => setSaveStatus("idle"), 2000);
-      }, 800);
-    },
-    [content, setContent, updateContent]
-  );
+  const contentRef = useRef(content);
+  contentRef.current = content;
 
-  const updateDirect = useCallback(
+  const scheduleSave = useCallback(
     (newContent) => {
       setContent(newContent);
       setSaveStatus("saving");
@@ -288,6 +489,13 @@ function AdminPanel({ onExit }) {
       }, 800);
     },
     [setContent, updateContent]
+  );
+
+  const update = useCallback(
+    (path, value) => {
+      scheduleSave(deepUpdate(contentRef.current, path, value));
+    },
+    [scheduleSave]
   );
 
   const c = content;
@@ -850,6 +1058,24 @@ function AdminPanel({ onExit }) {
               + Add Client Logo
             </button>
           </div>
+        </Section>
+
+        {/* Quote Requests Inbox */}
+        <Section title="Quote Requests Inbox" defaultOpen>
+          <p className="text-xs text-gray-500">
+            Every message sent through the contact form is saved here, even when
+            email delivery is unavailable.
+          </p>
+          <QuoteRequests />
+        </Section>
+
+        {/* Customer Review Approvals */}
+        <Section title="Customer Review Approvals" defaultOpen>
+          <p className="text-xs text-gray-500">
+            Reviews submitted through the website appear here first. Approve a
+            review to show it on the public site.
+          </p>
+          <ReviewApprovals />
         </Section>
 
         {/* WhatsApp */}

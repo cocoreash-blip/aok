@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient.js";
 
 export default function AdminLogin() {
@@ -8,6 +8,26 @@ export default function AdminLogin() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [signupOpen, setSignupOpen] = useState(null);
+
+  useEffect(() => {
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        // Anonymous visitors have no session; the check only needs to run
+        // for them, since signed-in non-admins cannot create admins anyway.
+        if (data.session) {
+          setSignupOpen(false);
+          return;
+        }
+        return supabase
+          .rpc("can_signup")
+          .then(({ data: allowed, error }) =>
+            setSignupOpen(error ? false : Boolean(allowed))
+          );
+      })
+      .catch(() => setSignupOpen(false));
+  }, []);
 
   const isSignIn = mode === "signin";
 
@@ -18,22 +38,46 @@ export default function AdminLogin() {
     setNotice(null);
 
     const credentials = { email: email.trim(), password };
-    const { data, error: authError } = isSignIn
-      ? await supabase.auth.signInWithPassword(credentials)
-      : await supabase.auth.signUp(credentials);
 
+    if (isSignIn) {
+      const { error: authError } = await supabase.auth.signInWithPassword(credentials);
+      setSubmitting(false);
+      if (authError) {
+        setError(
+          authError.message === "Invalid login credentials"
+            ? "Wrong email or password. Please try again."
+            : authError.message
+        );
+      }
+      return;
+    }
+
+    if (signupOpen !== true) {
+      setSubmitting(false);
+      setError("Account creation is closed. All admin slots are taken.");
+      return;
+    }
+
+    const { data, error: authError } = await supabase.auth.signUp(credentials);
     setSubmitting(false);
 
     if (authError) {
       setError(authError.message);
       return;
     }
-    if (!isSignIn && !data.session) {
+    if (!data.session) {
       setNotice("Account created. Sign in with your email and password.");
       setMode("signin");
       setPassword("");
+    } else {
+      setNotice(
+        "Account created. It has no editing rights until the owner adds it as an admin."
+      );
+      await supabase.auth.signOut();
     }
   };
+
+  const canShowSignup = signupOpen === true;
 
   return (
     <div className="min-h-screen bg-[#0a0b0d] font-body flex items-center justify-center px-6">
@@ -42,7 +86,7 @@ export default function AdminLogin() {
           Admin Panel
         </h1>
         <p className="text-sm text-gray-400 mb-6">
-          {isSignIn ? "Sign in to edit your website." : "Create an account to get started."}
+          {isSignIn ? "Sign in to edit your website." : "Create the second admin account."}
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -78,25 +122,23 @@ export default function AdminLogin() {
             disabled={submitting}
             className="w-full px-4 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 transition-colors disabled:opacity-50"
           >
-            {submitting
-              ? "Please wait..."
-              : isSignIn
-              ? "Sign In"
-              : "Create Account"}
+            {submitting ? "Please wait..." : isSignIn ? "Sign In" : "Create Account"}
           </button>
         </form>
 
-        <button
-          type="button"
-          onClick={() => {
-            setMode(isSignIn ? "signup" : "signin");
-            setError(null);
-            setNotice(null);
-          }}
-          className="mt-6 w-full text-sm text-gray-400 hover:text-white transition-colors"
-        >
-          {isSignIn ? "Need an account? Create one" : "Already have an account? Sign in"}
-        </button>
+        {canShowSignup && (
+          <button
+            type="button"
+            onClick={() => {
+              setMode(isSignIn ? "signup" : "signin");
+              setError(null);
+              setNotice(null);
+            }}
+            className="mt-6 w-full text-sm text-gray-400 hover:text-white transition-colors"
+          >
+            {isSignIn ? "Need an account? Create one" : "Already have an account? Sign in"}
+          </button>
+        )}
       </div>
     </div>
   );
