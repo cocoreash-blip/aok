@@ -75,6 +75,15 @@ export function ContentProvider({ children }) {
     }
   }, [content.brand?.faviconUrl]);
 
+  useEffect(() => {
+    const brand = content.brand;
+    const title =
+      brand?.legalName ||
+      [brand?.name, brand?.nameSecond].filter(Boolean).join(" ") ||
+      "AOK Universal Nig Ltd";
+    document.title = title;
+  }, [content.brand?.legalName, content.brand?.name, content.brand?.nameSecond]);
+
   const updateContent = useCallback(async (newData) => {
     const { error } = await supabase
       .from("site_content")

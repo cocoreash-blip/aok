@@ -189,6 +189,101 @@ function ImageUploader({
   );
 }
 
+function DocumentUploader({ label, value, onChange }) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState(null);
+  const inputRef = useRef(null);
+
+  const handleFile = async (file) => {
+    if (!file) return;
+    setError(null);
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setError("Please choose a PDF file.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("PDFs must be smaller than 10 MB.");
+      return;
+    }
+
+    setUploading(true);
+    const safeLabel = label.replace(/[^a-z0-9]+/gi, "_").toLowerCase();
+    const fileName = `${safeLabel}_${Date.now()}.pdf`;
+    const { error: uploadError } = await supabase.storage
+      .from("site-assets")
+      .upload(fileName, file, { upsert: true, contentType: "application/pdf" });
+
+    if (uploadError) {
+      console.error("Document upload error:", uploadError);
+      setError("Upload failed. Please make sure you are signed in as the admin.");
+      setUploading(false);
+      return;
+    }
+
+    const { data } = supabase.storage.from("site-assets").getPublicUrl(fileName);
+    onChange(data.publicUrl);
+    setUploading(false);
+  };
+
+  return (
+    <div>
+      <label className="block text-sm font-body text-gray-300 mb-2">{label}</label>
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          ref={inputRef}
+          type="file"
+          accept="application/pdf,.pdf"
+          className="hidden"
+          onChange={(event) => handleFile(event.target.files?.[0])}
+        />
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          className="px-4 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-500 transition-colors disabled:opacity-50"
+        >
+          {uploading ? "Uploading..." : value ? "Replace PDF" : "Upload PDF"}
+        </button>
+        {value && (
+          <>
+            <a
+              href={value}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-blue-400 hover:text-blue-300"
+            >
+              Open current PDF
+            </a>
+            <button
+              type="button"
+              onClick={() => onChange("")}
+              disabled={uploading}
+              className="px-3 py-2 bg-red-600/20 text-red-400 text-sm rounded hover:bg-red-600/30 transition-colors disabled:opacity-50"
+            >
+              Remove
+            </button>
+          </>
+        )}
+      </div>
+      {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
+    </div>
+  );
+}
+
+function ToggleField({ label, checked, onChange }) {
+  return (
+    <label className="flex items-center gap-3 cursor-pointer text-sm text-gray-300">
+      <input
+        type="checkbox"
+        checked={Boolean(checked)}
+        onChange={(event) => onChange(event.target.checked)}
+        className="w-4 h-4 accent-blue-600"
+      />
+      {label}
+    </label>
+  );
+}
+
 function TextField({ label, value, onChange, placeholder, multiline }) {
   if (multiline) {
     return (
@@ -270,14 +365,23 @@ function Section({ title, children, defaultOpen = false }) {
 
 function QuoteRequests() {
   const [requests, setRequests] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [busyId, setBusyId] = useState(null);
+  const [actionError, setActionError] = useState(null);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
       .from("quote_requests")
-      .select("*")
+      .select("id, name, email, company, message, status, internal_note, created_at, updated_at")
       .order("created_at", { ascending: false });
-    if (!error) setRequests(data || []);
+    if (!error) {
+      setRequests(data || []);
+      setActionError(null);
+    } else {
+      setRequests([]);
+      setActionError("Could not load quote requests.");
+    }
   }, []);
 
   useEffect(() => {
@@ -293,67 +397,190 @@ function QuoteRequests() {
     return () => supabase.removeChannel(channel);
   }, [load]);
 
+  const updateRequest = async (id, updates) => {
+    setBusyId(id);
+    setActionError(null);
+    const { data, error } = await supabase
+      .from("quote_requests")
+      .update(updates)
+      .eq("id", id)
+      .select("id, status, internal_note, updated_at")
+      .maybeSingle();
+    setBusyId(null);
+    if (error || !data) {
+      setActionError("Could not save that request update.");
+      return false;
+    }
+    setRequests((prev) =>
+      prev.map((request) =>
+        request.id === id ? { ...request, ...data } : request
+      )
+    );
+    return true;
+  };
+
   const handleDelete = async (id) => {
-    setDeletingId(id);
+    setBusyId(id);
+    setActionError(null);
     const { error } = await supabase
       .from("quote_requests")
       .delete()
       .eq("id", id);
-    setDeletingId(null);
-    if (!error) setRequests((prev) => prev.filter((r) => r.id !== id));
+    setBusyId(null);
+    if (error) {
+      setActionError("Could not delete that request.");
+      return;
+    }
+    setRequests((prev) => prev.filter((request) => request.id !== id));
   };
 
   if (requests === null) {
     return <p className="text-sm text-gray-500 font-body">Loading requests...</p>;
   }
 
-  if (requests.length === 0) {
-    return (
-      <p className="text-sm text-gray-500 font-body">
-        No quote requests yet. Messages from the contact form will appear here.
-      </p>
-    );
-  }
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleRequests = requests.filter((request) => {
+    const matchesStatus = filter === "all" || request.status === filter;
+    const searchableText = [
+      request.name,
+      request.email,
+      request.company,
+      request.message,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return matchesStatus && (!normalizedSearch || searchableText.includes(normalizedSearch));
+  });
+
+  const counts = requests.reduce(
+    (result, request) => {
+      result[request.status] = (result[request.status] || 0) + 1;
+      return result;
+    },
+    { new: 0, contacted: 0, closed: 0 }
+  );
 
   return (
-    <div className="space-y-3">
-      {requests.map((r) => (
-        <div
-          key={r.id}
-          className="p-4 bg-black/20 border border-white/10 rounded space-y-2"
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-2">
+        {["new", "contacted", "closed"].map((status) => (
+          <button
+            key={status}
+            type="button"
+            onClick={() => setFilter(status)}
+            className={`rounded border px-3 py-2 text-left transition-colors ${
+              filter === status
+                ? "border-blue-400/50 bg-blue-500/15"
+                : "border-white/10 bg-black/20 hover:bg-white/5"
+            }`}
+          >
+            <span className="block text-xs uppercase tracking-wide text-gray-500">{status}</span>
+            <span className="block text-lg text-white font-heading">{counts[status]}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-2">
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search requests..."
+          className="flex-1 px-3 py-2 bg-black/30 border border-white/10 rounded text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+        />
+        <select
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          className="px-3 py-2 bg-[#111315] border border-white/10 rounded text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
         >
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-white text-sm font-600 font-body">
-                {r.name}
-                {r.company ? (
-                  <span className="text-gray-400 font-400"> — {r.company}</span>
-                ) : null}
-              </p>
-              <a
-                href={`mailto:${r.email}`}
-                className="text-blue-400 hover:text-blue-300 text-sm font-body"
+          <option value="all">All requests</option>
+          <option value="new">New</option>
+          <option value="contacted">Contacted</option>
+          <option value="closed">Closed</option>
+        </select>
+      </div>
+
+      {actionError && <p className="text-sm text-red-400">{actionError}</p>}
+
+      {visibleRequests.length === 0 ? (
+        <p className="text-sm text-gray-500 font-body">
+          {requests.length === 0
+            ? "No quote requests yet. Messages from the contact form will appear here."
+            : "No requests match this search or filter."}
+        </p>
+      ) : (
+        visibleRequests.map((request) => (
+          <div
+            key={request.id}
+            className="p-4 bg-black/20 border border-white/10 rounded space-y-3"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-white text-sm font-600 font-body">
+                  {request.name}
+                  {request.company ? (
+                    <span className="text-gray-400 font-400"> — {request.company}</span>
+                  ) : null}
+                </p>
+                <a
+                  href={`mailto:${request.email}`}
+                  className="text-blue-400 hover:text-blue-300 text-sm font-body"
+                >
+                  {request.email}
+                </a>
+                <p className="text-gray-500 text-xs mt-1">
+                  Received {new Date(request.created_at).toLocaleString()}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDelete(request.id)}
+                disabled={busyId === request.id}
+                className="px-3 py-1.5 bg-red-600/20 text-red-400 text-xs rounded hover:bg-red-600/30 transition-colors disabled:opacity-50 flex-shrink-0"
               >
-                {r.email}
-              </a>
-              <p className="text-gray-500 text-xs mt-1">
-                {new Date(r.created_at).toLocaleString()}
-              </p>
+                {busyId === request.id ? "Working..." : "Delete"}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => handleDelete(r.id)}
-              disabled={deletingId === r.id}
-              className="px-3 py-1.5 bg-red-600/20 text-red-400 text-xs rounded hover:bg-red-600/30 transition-colors disabled:opacity-50 flex-shrink-0"
-            >
-              {deletingId === r.id ? "Deleting..." : "Delete"}
-            </button>
+
+            <p className="text-gray-300 text-sm font-body whitespace-pre-wrap">
+              {request.message}
+            </p>
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <label className="text-xs text-gray-500">
+                Status
+                <select
+                  value={request.status}
+                  onChange={(event) => updateRequest(request.id, { status: event.target.value })}
+                  disabled={busyId === request.id}
+                  className="mt-1 w-full px-3 py-2 bg-[#111315] border border-white/10 rounded text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50"
+                >
+                  <option value="new">New</option>
+                  <option value="contacted">Contacted</option>
+                  <option value="closed">Closed</option>
+                </select>
+              </label>
+              <label className="text-xs text-gray-500">
+                Private note
+                <textarea
+                  defaultValue={request.internal_note || ""}
+                  onBlur={(event) => {
+                    const nextNote = event.target.value;
+                    if (nextNote !== (request.internal_note || "")) {
+                      updateRequest(request.id, { internal_note: nextNote || null });
+                    }
+                  }}
+                  rows={2}
+                  placeholder="Add a note for yourself..."
+                  disabled={busyId === request.id}
+                  className="mt-1 w-full px-3 py-2 bg-black/30 border border-white/10 rounded text-white text-sm resize-none focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50"
+                />
+              </label>
+            </div>
           </div>
-          <p className="text-gray-300 text-sm font-body whitespace-pre-wrap">
-            {r.message}
-          </p>
-        </div>
-      ))}
+        ))
+      )}
     </div>
   );
 }
@@ -579,6 +806,11 @@ function AdminPanel({ onExit }) {
             onChange={(v) => update("brand.faviconUrl", v)}
             showBackgroundRemoval={false}
           />
+          <ToggleField
+            label="Show the business name beside the logo"
+            checked={c.brand?.showNameBesideLogo}
+            onChange={(v) => update("brand.showNameBesideLogo", v)}
+          />
           <p className="text-xs text-gray-500">
             Use a square PNG, JPG, or ICO image. It appears in the browser tab
             after saving.
@@ -775,39 +1007,54 @@ function AdminPanel({ onExit }) {
         </Section>
 
         {/* Products */}
-        <Section title="Products Section">
+        <Section title="Product Catalog">
+          <ToggleField
+            label="Show the product catalog on the public website"
+            checked={c.catalog?.enabled !== false}
+            onChange={(v) => update("catalog.enabled", v)}
+          />
           <TextField
-            label="Eyebrow Text"
-            value={c.products?.eyebrow}
-            onChange={(v) => update("products.eyebrow", v)}
+            label="Catalog Eyebrow"
+            value={c.catalog?.eyebrow}
+            onChange={(v) => update("catalog.eyebrow", v)}
           />
           <div className="grid grid-cols-2 gap-4">
             <TextField
-              label="Title (main)"
-              value={c.products?.title}
-              onChange={(v) => update("products.title", v)}
+              label="Catalog Title"
+              value={c.catalog?.title}
+              onChange={(v) => update("catalog.title", v)}
             />
             <TextField
-              label="Title (accent color)"
-              value={c.products?.titleAccent}
-              onChange={(v) => update("products.titleAccent", v)}
+              label="Catalog Title Accent"
+              value={c.catalog?.titleAccent}
+              onChange={(v) => update("catalog.titleAccent", v)}
             />
           </div>
           <TextField
-            label="Description"
-            value={c.products?.description}
-            onChange={(v) => update("products.description", v)}
+            label="Catalog Description"
+            value={c.catalog?.description}
+            onChange={(v) => update("catalog.description", v)}
             multiline
+          />
+          <TextField
+            label="Download Button Text"
+            value={c.catalog?.downloadLabel}
+            onChange={(v) => update("catalog.downloadLabel", v)}
           />
           <div>
             <label className="block text-sm font-body text-gray-300 mb-2">
-              Product Items
+              Catalog Products
             </label>
             {c.products?.items?.map((item, i) => (
               <div
                 key={i}
                 className="p-4 bg-black/20 border border-white/10 rounded space-y-3 mb-3"
               >
+                <ToggleField
+                  label="Publish this product"
+                  checked={item.visible !== false}
+                  onChange={(v) => update(`products.items.${i}.visible`, v)}
+                />
                 <ImageUploader
                   label={`Product ${i + 1} Image`}
                   value={item.image}
@@ -830,6 +1077,16 @@ function AdminPanel({ onExit }) {
                   placeholder="Description"
                   rows={2}
                   className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
+                />
+                <DocumentUploader
+                  label="Product Specification Sheet (PDF)"
+                  value={item.specSheetUrl}
+                  onChange={(v) => update(`products.items.${i}.specSheetUrl`, v)}
+                />
+                <TextField
+                  label="Download Link Text"
+                  value={item.specSheetLabel || c.catalog?.downloadLabel}
+                  onChange={(v) => update(`products.items.${i}.specSheetLabel`, v)}
                 />
               </div>
             ))}

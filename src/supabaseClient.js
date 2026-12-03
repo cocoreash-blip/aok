@@ -8,7 +8,9 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 export const DEFAULT_CONTENT = {
   brand: {
     name: "AOK",
-    nameSecond: "METAL CO.",
+    nameSecond: "UNIVERSAL",
+    legalName: "AOK Universal Nig Ltd",
+    showNameBesideLogo: false,
     logoUrl: null,
     faviconUrl: null,
   },
@@ -25,7 +27,7 @@ export const DEFAULT_CONTENT = {
     titleLine1: "Steel, Aluminum & Copper",
     titleLine2: "Delivered to Your Door",
     description:
-      "For over three decades, AOK Metal Co. has supplied fabricators, builders, and manufacturers with premium-grade metal — cut to spec, delivered on time, every time.",
+      "For over three decades, AOK Universal Nig Ltd has supplied fabricators, builders, and manufacturers with premium-grade metal — cut to spec, delivered on time, every time.",
     button1Text: "Request a Quote",
     button2Text: "About Us",
     stats: [
@@ -39,11 +41,11 @@ export const DEFAULT_CONTENT = {
       "https://images.pexels.com/photos/37598393/pexels-photo-37598393.png?auto=compress&cs=tinysrgb&w=1200",
     badge: "Est. 1992",
     badgeLabel: "Family Owned",
-    eyebrow: "About AOK",
+    eyebrow: "About AOK Universal",
     title: "Built on Strength,",
     titleAccent: "Forged by Trust",
     paragraph1:
-      "AOK Metal Co. started as a single warehouse on the east side of town with a truck and a simple promise: quality metal, fair prices, no excuses. Three decades later we operate a 40,000 sq ft facility, serve hundreds of active clients, and still honor that same promise every single day.",
+      "AOK Universal Nig Ltd started as a single warehouse with a truck and a simple promise: quality metal, fair prices, no excuses. Three decades later we operate a 40,000 sq ft facility, serve hundreds of active clients, and still honor that same promise every single day.",
     paragraph2:
       "Our team knows metal. Whether you need a single sheet of aluminum or a truckload of structural steel, we source it, cut it, and get it to your shop floor — fast.",
     tags: ["ISO 9001 Certified", "Same-Day Pickup"],
@@ -66,6 +68,15 @@ export const DEFAULT_CONTENT = {
       },
     ],
   },
+  catalog: {
+    enabled: true,
+    eyebrow: "Product Catalog",
+    title: "Browse Our",
+    titleAccent: "Catalog",
+    description:
+      "Explore our full range of metal products. Download detailed specification sheets for any product, or enquire directly for a competitive quote.",
+    downloadLabel: "Download Spec Sheet",
+  },
   products: {
     eyebrow: "Our Products",
     title: "Metal Products",
@@ -78,24 +89,36 @@ export const DEFAULT_CONTENT = {
         desc: "High-strength thermo-mechanically treated rebars for concrete reinforcement in buildings, bridges, and dams.",
         image:
           "https://images.pexels.com/photos/46167/iron-rods-reinforcing-bars-rods-steel-bars-46167.jpeg?auto=compress&cs=tinysrgb&w=800",
+        visible: true,
+        specSheetUrl: null,
+        specSheetLabel: "",
       },
       {
         name: "MS Strips & Pipes",
         desc: "Mild steel strips, tubes, and pipes for structural, plumbing, and industrial fabrication applications.",
         image:
           "https://images.pexels.com/photos/15508178/pexels-photo-15508178.jpeg?auto=compress&cs=tinysrgb&w=800",
+        visible: true,
+        specSheetUrl: null,
+        specSheetLabel: "",
       },
       {
         name: "Wire Rods & Allied",
         desc: "Quality wire rods for fencing, fasteners, nail manufacturing, and wire mesh production.",
         image:
           "https://images.pexels.com/photos/36397790/pexels-photo-36397790.jpeg?auto=compress&cs=tinysrgb&w=800",
+        visible: true,
+        specSheetUrl: null,
+        specSheetLabel: "",
       },
       {
         name: "Flat Sheets & Plates",
         desc: "Hot-rolled and cold-rolled flat steel sheets and plates in various thicknesses and grades.",
         image:
           "https://images.pexels.com/photos/7790106/pexels-photo-7790106.jpeg?auto=compress&cs=tinysrgb&w=800",
+        visible: true,
+        specSheetUrl: null,
+        specSheetLabel: "",
       },
     ],
   },
@@ -188,7 +211,7 @@ export const DEFAULT_CONTENT = {
     description:
       "Tell us what you need — grade, dimensions, quantity — and we will get back to you within one business day with a competitive quote.",
     phone: "(555) 284-9100",
-    email: "sales@forgewellmetal.com",
+    email: "info@aokuniversal.com",
     address: "1842 Foundry Road, Eastgate Industrial Park",
     hours: "Mon–Fri 6:00 AM – 5:00 PM · Sat 7:00 AM – 12:00 PM",
     buttonText: "Send Request",
@@ -197,6 +220,6 @@ export const DEFAULT_CONTENT = {
   },
   footer: {
     description: "Premium industrial metal suppliers. Family owned since 1992.",
-    copyright: "AOK Metal Co. All rights reserved.",
+    copyright: "AOK Universal Nig Ltd. All rights reserved.",
   },
 };

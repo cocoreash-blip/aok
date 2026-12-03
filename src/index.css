@@ -74,3 +74,304 @@ body {
     text-wrap: balance;
   }
 }
+
+/* ============ Metal-cut intro ============ */
+
+.metal-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #1c1f24 0%, #0b0c0e 70%);
+  transition: opacity 0.7s ease;
+}
+
+.metal-intro.exit {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-plate {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px),
+    linear-gradient(105deg, #2b2e33 0%, #191b1f 38%, #26292e 58%, #141619 100%);
+  transition: transform 1s cubic-bezier(0.7, 0, 0.3, 1), opacity 0.9s ease 0.35s;
+  will-change: transform, opacity;
+}
+
+.intro-plate-top {
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.intro-plate-bottom {
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.metal-intro.revealed .intro-plate-top,
+.metal-intro.exit .intro-plate-top {
+  transform: translate(-14%, -70%) rotate(-4deg);
+  opacity: 0;
+}
+
+.metal-intro.revealed .intro-plate-bottom,
+.metal-intro.exit .intro-plate-bottom {
+  transform: translate(14%, 70%) rotate(3deg);
+  opacity: 0;
+}
+
+.intro-cut-line {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 170vw;
+  height: 2px;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 90, 40, 0.35) 25%, rgba(255, 90, 40, 0.35) 75%, transparent);
+  opacity: 0;
+}
+
+.metal-intro.cutting .intro-cut-line {
+  animation: cutLineFade 1.9s ease forwards;
+}
+
+@keyframes cutLineFade {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.intro-cut-glow {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 90px;
+  height: 90px;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, #ffffff 0%, #ffd9a0 22%, rgba(237, 28, 36, 0.85) 48%, transparent 72%);
+  filter: blur(1px);
+}
+
+.metal-intro.cutting .intro-cut-glow {
+  animation: cutTravel 1.9s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
+@keyframes cutTravel {
+  from { transform: translate(-50%, -50%) translateX(-88vw); }
+  to { transform: translate(-50%, -50%) translateX(88vw); }
+}
+
+.intro-sparks span {
+  position: absolute;
+  width: var(--size, 3px);
+  height: var(--size, 3px);
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fff6e0, #ffb56b 55%, rgba(237, 28, 36, 0.6));
+  box-shadow: 0 0 6px 1px rgba(255, 150, 60, 0.8);
+  opacity: 0;
+}
+
+.metal-intro.cutting .intro-sparks span {
+  animation: sparkFly 0.9s ease-out forwards;
+}
+
+@keyframes sparkFly {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx, 20px), var(--dy, 60px)) scale(0.3);
+  }
+}
+
+.intro-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 220, 180, 0.5), transparent 55%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.metal-intro.revealed .intro-flash {
+  animation: plateFlash 0.5s ease-out forwards;
+}
+
+@keyframes plateFlash {
+  0% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+.intro-brand {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 1.5rem;
+  opacity: 0;
+}
+
+.metal-intro.revealed .intro-brand,
+.metal-intro.exit .intro-brand {
+  animation: brandReveal 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes brandReveal {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+    letter-spacing: 0.3em;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    letter-spacing: normal;
+  }
+}
+
+.intro-name {
+  font-family: "Oswald", sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: clamp(2.5rem, 9vw, 6rem);
+  line-height: 1.05;
+  margin: 0;
+}
+
+.intro-name-primary {
+  color: #ed1c24;
+}
+
+.intro-name-second {
+  color: #ffffff;
+}
+
+.intro-underline {
+  display: block;
+  width: min(320px, 60vw);
+  height: 3px;
+  margin: 1.25rem auto 0;
+  background: linear-gradient(90deg, transparent, #ed1c24, transparent);
+  transform: scaleX(0);
+}
+
+.metal-intro.revealed .intro-underline {
+  animation: underlineGrow 0.8s ease-out 0.4s forwards;
+}
+
+@keyframes underlineGrow {
+  to { transform: scaleX(1); }
+}
+
+.intro-legal {
+  margin: 1rem 0 0;
+  font-family: "Inter", sans-serif;
+  font-weight: 400;
+  font-size: clamp(0.8rem, 2.5vw, 1rem);
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.intro-skip {
+  position: absolute;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  padding: 0.5rem 1.1rem;
+  font-family: "Inter", sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.intro-skip:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metal-intro {
+    display: none;
+  }
+}
+
+/* ============ Hero atmosphere ============ */
+
+.hero-sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hero-sparks span {
+  position: absolute;
+  left: var(--x, 50%);
+  bottom: -12px;
+  width: var(--size, 3px);
+  height: var(--size, 3px);
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffe3b0, var(--color-primary, #ed1c24) 70%, transparent);
+  box-shadow: 0 0 6px 1px rgba(255, 140, 60, 0.55);
+  opacity: 0;
+  animation: heroSpark var(--dur, 6s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+@keyframes heroSpark {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+  8% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift, 10px), -46vh) scale(0.25);
+  }
+}
+
+.hero-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.055) 50%, transparent 58%);
+  background-size: 260% 100%;
+  animation: heroSweep 9s ease-in-out infinite;
+}
+
+@keyframes heroSweep {
+  0%, 100% {
+    background-position: 120% 0;
+  }
+  50% {
+    background-position: -20% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-sparks span,
+  .hero-sweep {
+    animation: none;
+    opacity: 0;
+  }
+}

@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useContent } from "./ContentContext.jsx";
 import { applyThemeColors, getStoredTheme, applyTheme, toggleTheme } from "./themeUtils.js";
 import { supabase } from "./supabaseClient.js";
+import MetalIntro from "./MetalIntro.jsx";
 
 const METAL_ICONS = {
   Steel: (
@@ -93,24 +94,34 @@ function Nav({ content }) {
       <nav className="max-w-6xl mx-auto px-6 flex items-center justify-between">
         <a href="#top" className="flex items-center gap-2 group">
           {brand?.logoUrl ? (
-            <img
-              src={brand.logoUrl}
-              alt={brand.name}
-              className="h-10 w-auto max-w-[180px] object-contain"
-            />
+            <>
+              <img
+                src={brand.logoUrl}
+                alt={brand.name}
+                className="h-10 w-auto max-w-[180px] object-contain"
+              />
+              {brand?.showNameBesideLogo && (
+                <span className="text-lg font-heading font-700 tracking-tight">
+                  <span style={{ color: primary }}>{brand?.name}</span>{" "}
+                  <span style={{ color: "var(--text-primary)" }}>
+                    {brand?.nameSecond}
+                  </span>
+                </span>
+              )}
+            </>
           ) : (
             <>
               <span
                 className="text-2xl font-heading font-700 tracking-tight"
                 style={{ color: primary }}
               >
-                {brand?.name || "FORGE"}
+                {brand?.name || "AOK"}
               </span>
               <span
                 className="text-2xl font-heading font-700 tracking-tight"
                 style={{ color: "var(--text-primary)" }}
               >
-                {brand?.nameSecond || "WELL"}
+                {brand?.nameSecond || "UNIVERSAL"}
               </span>
             </>
           )}
@@ -213,9 +224,21 @@ function Stat({ value, label, primary }) {
   );
 }
 
+function buildHeroSparks() {
+  return Array.from({ length: 14 }, (_, i) => ({
+    key: i,
+    x: `${Math.round(8 + Math.random() * 84)}%`,
+    drift: `${Math.round(-30 + Math.random() * 60)}px`,
+    size: `${2 + Math.random() * 3}px`,
+    dur: `${4.5 + Math.random() * 4}s`,
+    delay: `${Math.random() * 8}s`,
+  }));
+}
+
 function Hero({ content }) {
   const hero = content.hero;
   const primary = content.colors.primary;
+  const heroSparks = useMemo(buildHeroSparks, []);
 
   return (
     <section
@@ -242,6 +265,21 @@ function Hero({ content }) {
               "linear-gradient(to top, var(--hero-bottom-fade), transparent 40%, rgba(0,0,0,0.25))",
           }}
         />
+        <div className="hero-sweep" />
+        <div className="hero-sparks" aria-hidden="true">
+          {heroSparks.map((spark) => (
+            <span
+              key={spark.key}
+              style={{
+                "--x": spark.x,
+                "--drift": spark.drift,
+                "--size": spark.size,
+                "--dur": spark.dur,
+                "--delay": spark.delay,
+              }}
+            />
+          ))}
+        </div>
       </div>
 
       <div className="relative z-10 max-w-6xl mx-auto px-6 w-full pt-20">
@@ -451,9 +489,11 @@ function About({ content }) {
 
 function Products({ content }) {
   const products = content.products;
+  const catalog = content.catalog;
   const primary = content.colors.primary;
 
-  if (!products?.items?.length) return null;
+  const items = (products?.items || []).filter((item) => item.visible !== false);
+  if (!items.length || catalog?.enabled === false) return null;
 
   return (
     <section id="products" className="relative py-24 md:py-32" style={{ backgroundColor: "var(--bg-surface)" }}>
@@ -465,7 +505,7 @@ function Products({ content }) {
               className="font-heading font-500 uppercase tracking-[0.2em] text-sm"
               style={{ color: primary }}
             >
-              {products?.eyebrow}
+              {catalog?.eyebrow || products?.eyebrow}
             </span>
             <span className="h-px w-10" style={{ backgroundColor: primary }} />
           </div>
@@ -473,19 +513,21 @@ function Products({ content }) {
             className="font-heading font-700 text-3xl md:text-4xl lg:text-5xl uppercase leading-[1.1] text-balance"
             style={{ color: "var(--text-primary)" }}
           >
-            {products?.title}{" "}
-            <span style={{ color: primary }}>{products?.titleAccent}</span>
+            {catalog?.title || products?.title}{" "}
+            <span style={{ color: primary }}>
+              {catalog?.titleAccent || products?.titleAccent}
+            </span>
           </h2>
           <p
             className="mt-6 font-body font-300 leading-relaxed max-w-2xl mx-auto"
             style={{ color: "var(--text-muted)" }}
           >
-            {products?.description}
+            {catalog?.description || products?.description}
           </p>
         </div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {products.items.map((item, i) => (
+          {items.map((item, i) => (
             <div
               key={i}
               className="group border rounded-lg overflow-hidden hover:-translate-y-1 transition-all duration-300"
@@ -520,9 +562,24 @@ function Products({ content }) {
                 >
                   {item.desc}
                 </p>
+                {item.specSheetUrl && (
+                  <a
+                    href={item.specSheetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download
+                    className="mt-4 inline-flex items-center gap-2 text-xs font-heading font-600 uppercase tracking-wide transition-opacity hover:opacity-80"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {item.specSheetLabel || catalog?.downloadLabel || "Download Spec Sheet"}
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16" />
+                    </svg>
+                  </a>
+                )}
                 <a
                   href="#contact"
-                  className="mt-4 inline-flex items-center gap-2 text-xs font-heading font-600 uppercase tracking-wide transition-opacity hover:opacity-80"
+                  className="mt-4 ml-4 inline-flex items-center gap-2 text-xs font-heading font-600 uppercase tracking-wide transition-opacity hover:opacity-80"
                   style={{ color: primary }}
                 >
                   Enquire
@@ -1331,11 +1388,21 @@ function Footer({ content }) {
           <div>
             <div className="flex items-center gap-2 mb-3">
               {brand?.logoUrl ? (
-                <img
-                  src={brand.logoUrl}
-                  alt={brand.name}
-                  className="h-8 w-auto max-w-[160px] object-contain"
-                />
+                <>
+                  <img
+                    src={brand.logoUrl}
+                    alt={brand.name}
+                    className="h-8 w-auto max-w-[160px] object-contain"
+                  />
+                  {brand?.showNameBesideLogo && (
+                    <span className="text-base font-heading font-700 tracking-tight">
+                      <span style={{ color: primary }}>{brand?.name}</span>{" "}
+                      <span style={{ color: "var(--text-primary)" }}>
+                        {brand?.nameSecond}
+                      </span>
+                    </span>
+                  )}
+                </>
               ) : (
                 <>
                   <span className="text-xl font-heading font-700 tracking-tight" style={{ color: primary }}>
@@ -1443,6 +1510,7 @@ export default function PublicSite() {
 
   return (
     <div className="min-h-screen font-body" style={{ backgroundColor: "var(--bg-base)" }}>
+      <MetalIntro brand={content.brand} />
       <Nav content={content} />
       <main>
         <Hero content={content} />
